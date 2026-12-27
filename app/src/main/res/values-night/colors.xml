@@ -1,0 +1,5 @@
+<resources>
+    <color name="base">#1e1e2e</color><color name="mantle">#181825</color>
+    <color name="text">#cdd6f4</color><color name="mauve">#cba6f7</color>
+    <bool name="light_bars">false</bool>
+</resources>

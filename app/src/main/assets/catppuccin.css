@@ -1,0 +1,15 @@
+html,html body{
+ --background-color-base:var(--base)!important;--background-color-neutral:var(--surface)!important;
+ --background-color-neutral-subtle:var(--mantle)!important;--background-color-interactive-subtle:var(--mantle)!important;
+ --color-base:var(--text)!important;--color-emphasized:var(--text)!important;--color-subtle:var(--sub)!important;
+ --color-progressive:var(--mauve)!important;--border-color-base:var(--surface)!important;--border-color-subtle:var(--surface)!important;
+ background:var(--base)!important;color:var(--text)!important}
+.mw-page-container,.content,.header-container,.minerva-header,.mw-body,footer,.mw-footer,.overlay,.overlay-header{background:var(--mantle)!important;color:var(--text)!important}
+.mw-body-content,#content,.content{background:var(--base)!important}
+h1,h2,h3,h4,h5,h6,p,li,dd,dt,th,td,caption{color:var(--text)!important}
+table,.infobox,.wikitable,.navbox,.thumbinner,figure,figcaption{background:var(--mantle)!important;border-color:var(--surface)!important}
+th,.infobox-above,.infobox-header,.navbox-title{background:var(--surface)!important}
+a,a span{color:var(--mauve)!important}
+a:visited{color:var(--visited)!important}
+a.new,a.new span{color:var(--red)!important}
+input,textarea,select{background:var(--surface)!important;color:var(--text)!important}
