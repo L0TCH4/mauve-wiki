@@ -1,6 +1,8 @@
 package dev.example.mauvewiki
 
 import android.app.Activity
+import android.app.AlertDialog
+import java.io.File
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Bitmap
@@ -9,6 +11,7 @@ import android.view.View
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.view.WindowInsets
 import android.view.inputmethod.EditorInfo
 import android.webkit.*
@@ -51,6 +54,7 @@ class MainActivity : Activity() {
             setBackgroundColor(flavor.color(0))
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
+            settings.allowFileAccess = true // 保存したページを開くため
             // 公開前に自分の連絡先へ変更してください
             settings.userAgentString += " MauveReader/0.1 (you@example.com)"
             webViewClient = object : WebViewClient() {
@@ -88,19 +92,25 @@ class MainActivity : Activity() {
             setTextColor(flavor.color(5))
             setOnClickListener { web.loadUrl("https://$site/") }
         }
-        val themeButton = Button(this, null, android.R.attr.borderlessButtonStyle).apply {
-            text = "配色"
+        val menuButton = Button(this, null, android.R.attr.borderlessButtonStyle).apply {
+            text = "⋮"
+            contentDescription = "メニュー"
+            textSize = 22f
             minWidth = 0
             minimumWidth = 0
             setTextColor(flavor.color(5))
             setOnClickListener { anchor ->
                 PopupMenu(this@MainActivity, anchor).apply {
-                    Flavor.values().forEach { menu.add(0, it.ordinal, it.ordinal, it.label) }
-                    setOnMenuItemClickListener {
-                        prefs.edit().putString("flavor", Flavor.values()[it.itemId].name)
-                            .putString("host", host).apply()
-                        recreate()
-                        true
+                    menu.add("このページを保存").setOnMenuItemClickListener { savePage(); true }
+                    menu.add("保存したページ").setOnMenuItemClickListener { showSaved(); true }
+                    menu.add("対応しているリンクを開く").setOnMenuItemClickListener { openLinkSettings(); true }
+                    val themes = menu.addSubMenu("配色")
+                    Flavor.values().forEach { f ->
+                        themes.add(f.label).setOnMenuItemClickListener {
+                            prefs.edit().putString("flavor", f.name).putString("host", host).apply()
+                            recreate()
+                            true
+                        }
                     }
                     show()
                 }
@@ -110,7 +120,7 @@ class MainActivity : Activity() {
             addView(search, LinearLayout.LayoutParams(0, -2, 1f))
             addView(siteButton("百科", "ja.wikipedia.org"))
             addView(siteButton("辞書", "ja.wiktionary.org"))
-            addView(themeButton)
+            addView(menuButton)
         }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -138,7 +148,58 @@ class MainActivity : Activity() {
             window.statusBarColor = flavor.color(1)
             window.navigationBarColor = flavor.color(1)
         }
-        if (state == null || web.restoreState(state) == null) web.loadUrl("https://$host/")
+        if (state == null || web.restoreState(state) == null) {
+            web.loadUrl(linkFrom(intent) ?: "https://$host/")
+        }
+    }
+
+    private fun linkFrom(i: Intent?) =
+        i?.data?.takeIf { i.action == Intent.ACTION_VIEW && isWiki(it) }?.toString()
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        linkFrom(intent)?.let { web.loadUrl(it) }
+    }
+
+    private fun openLinkSettings() {
+        val action = if (Build.VERSION.SDK_INT >= 31) Settings.ACTION_APP_OPEN_BY_DEFAULT_SETTINGS
+            else Settings.ACTION_APPLICATION_DETAILS_SETTINGS
+        startActivity(Intent(action, Uri.parse("package:$packageName")))
+    }
+
+    private fun savedDir() = File(filesDir, "saved").apply { mkdirs() }
+
+    private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+
+    private fun savePage() {
+        val url = web.url?.let { Uri.parse(it) }
+        if (url == null || !isWiki(url) || web.progress < 100) {
+            toast("読み込みが終わったWebページで保存してください")
+            return
+        }
+        val title = (web.title ?: "無題").replace(Regex("[\\\\/:*?\"<>|\\p{Cntrl}]"), "_").take(50)
+        val file = File(savedDir(), "${url.host}__$title.mht")
+        web.saveWebArchive(file.absolutePath, false) {
+            toast(if (it != null) "保存しました" else "保存できませんでした")
+        }
+    }
+
+    private fun showSaved() {
+        val files = savedDir().listFiles()?.sortedByDescending { it.lastModified() }.orEmpty()
+        if (files.isEmpty()) {
+            toast("保存したページはありません")
+            return
+        }
+        val names = files.map { it.nameWithoutExtension.substringAfter("__") }.toTypedArray()
+        AlertDialog.Builder(this).setTitle("保存したページ")
+            .setItems(names) { _, i ->
+                AlertDialog.Builder(this).setTitle(names[i])
+                    .setPositiveButton("開く") { _, _ -> web.loadUrl(Uri.fromFile(files[i]).toString()) }
+                    .setNegativeButton("削除") { _, _ -> files[i].delete() }
+                    .setNeutralButton("キャンセル", null)
+                    .show()
+            }
+            .show()
     }
 
     private fun isWiki(u: Uri): Boolean {
